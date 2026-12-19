@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#030a18">
+<title>JARVIS AI</title>
+<style>
+:root{--cyan:#13dfff;--blue:#087bff;--bg:#030916;--panel:#07172b}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 34%,#08254a 0,#030b1b 48%,#01040b 100%);color:#e8faff;font-family:Arial,sans-serif;min-height:100vh}
+header{padding:18px 16px 8px;text-align:center}
+h1{margin:0;color:var(--cyan);font-size:clamp(25px,6vw,38px);letter-spacing:4px;text-shadow:0 0 15px #00bfff}
+.sub{font-size:11px;letter-spacing:2px;color:#9adfff;margin-top:5px}
+main{max-width:760px;margin:auto;padding:8px 14px 28px}
+.visual{height:270px;position:relative;display:grid;place-items:center;overflow:hidden}
+.ring{position:absolute;width:245px;height:245px;border:1px solid #087bff;border-radius:50%;box-shadow:0 0 24px #007dff,inset 0 0 25px #006dff55}
+.ring:before,.ring:after{content:"";position:absolute;inset:15px;border:2px dashed #11cfff88;border-radius:50%;animation:spin 24s linear infinite}
+.ring:after{inset:-12px;border-style:solid;border-color:#0789ff55;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.head{width:145px;height:190px;border-radius:48% 48% 43% 43%;position:relative;background:radial-gradient(ellipse at 50% 40%,#0c4e87aa,#06152c 70%);border:2px solid #18bfff;box-shadow:0 0 30px #00aaff,inset 0 0 28px #00aaff77}
+.head:before{content:"";position:absolute;inset:10px 8px 20px;border-radius:48%;background-image:radial-gradient(#57eaff 1px,transparent 1.8px);background-size:7px 7px;opacity:.55}
+.eye{position:absolute;top:100px;width:36px;height:8px;border-radius:50%;background:#20dfff;box-shadow:0 0 14px 5px #00aaff;z-index:2}
+.eye.left{left:25px}.eye.right{right:25px}
+.infinity{position:absolute;top:38px;left:50%;transform:translateX(-50%);font-size:57px;line-height:1;color:#fff;text-shadow:0 0 6px #fff,0 0 16px #00d9ff,0 0 28px #008cff;z-index:3}
+.neck{position:absolute;bottom:7px;width:92px;height:32px;border-bottom:2px solid #10cfff;border-radius:50%;filter:drop-shadow(0 0 8px #00aaff)}
+.status{text-align:center;color:#7edcff;font-size:12px;letter-spacing:1px;margin:0 0 14px;min-height:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+button,.panel{border:1px solid #087bff;background:linear-gradient(145deg,#071a31,#030b18);color:#e9faff;border-radius:13px;padding:14px;box-shadow:0 0 12px #006dff33}
+button{font-size:15px;min-height:52px;cursor:pointer}
+button:active{background:#0b3156}
+button:disabled{opacity:.6;cursor:wait}
+.primary{grid-column:1/-1;border-color:#12dfff;color:#fff;font-weight:bold;letter-spacing:1px;font-size:17px;box-shadow:0 0 20px #00aaff66}
+.panel{margin-top:12px}
+#log{height:130px;overflow:auto;white-space:pre-wrap;font-size:14px;line-height:1.45;color:#d8f5ff}
+form{display:flex;gap:8px;margin-top:10px}
+input{min-width:0;flex:1;background:#020916;border:1px solid #087bff;border-radius:10px;color:white;padding:13px;font-size:16px}
+form button{min-height:44px;padding:10px 16px}
+.note{font-size:11px;color:#85a9c4;line-height:1.5;text-align:center;margin:14px 8px}
+@media(max-width:380px){.visual{height:235px}.ring{width:215px;height:215px}.head{transform:scale(.88)}}
+</style>
+</head>
+<body>
+<header><h1>JARVIS AI</h1><div class="sub">YOUR PERSONAL AI ASSISTANT</div></header>
+<main>
+<section class="visual" aria-label="JARVIS holographic face">
+ <div class="ring"></div><div class="head"><div class="infinity">∞</div><i class="eye left"></i><i class="eye right"></i><div class="neck"></div></div>
+</section>
+<div class="status" id="status" role="status" aria-live="polite">● READY TO ASSIST</div>
+<div class="grid">
+ <button class="primary" id="mic" type="button">🎙 TAP TO TALK</button>
+ <button id="language" type="button">🌐 LANGUAGE: ENGLISH</button>
+ <button id="time" type="button">◷ TIME</button>
+ <button id="date" type="button">▦ DATE</button>
+ <button id="settings" type="button">⚙ DEVICE SETTINGS</button>
+ <button id="hello" type="button">✦ SAY HELLO</button>
+</div>
+<section class="panel">
+ <strong>JARVIS CONSOLE</strong>
+ <div id="log" aria-live="polite">JARVIS: Good day. I am ready. Tap the microphone or type a message.</div>
+ <form id="chat">
+  <input id="message" autocomplete="off" placeholder="Ask JARVIS something…" aria-label="Message">
+  <button type="submit">SEND</button>
+ </form>
+</section>
+<p class="note">Voice input requires a browser that supports Speech Recognition and an available speech service. This lightweight prototype uses local sample responses; it is not connected to an online AI service and does not listen continuously.</p>
+</main>
+<script>
+'use strict';
+
+const statusEl = document.getElementById('status');
+const logEl = document.getElementById('log');
+const micButton = document.getElementById('mic');
+const languageButton = document.getElementById('language');
+let language = 'en-IN';
+let recognition = null;
+let listening = false;
+let speechBusy = false;
+
+function addLine(label, text) {
+  logEl.textContent += '\\n' + label + ': ' + text;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function addUser(text) { addLine('YOU', text); }
+
+function speak(text) {
+  addLine('JARVIS', text);
+  if (!('speechSynthesis' in window)) {
+    statusEl.textContent = '● TEXT RESPONSE (VOICE OUTPUT NOT AVAILABLE)';
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = language;
+    utterance.rate = 0.9;
+    utterance.pitch = 0.9;
+    utterance.onstart = () => { speechBusy = true; };
+    utterance.onend = () => { speechBusy = false; };
+    utterance.onerror = () => { speechBusy = false; };
+    window.speechSynthesis.speak(utterance);
+  } catch (error) {
+    console.error('Speech output error:', error);
+  }
+}
+
+function getAnswer(raw) {
+  const text = raw.toLowerCase().trim();
+  const isHindi = language === 'hi-IN';
+  if (/\\b(hello|hi|hey)\\b/.test(text) || /नमस्ते|नमस्कार|हेलो/.test(text))
+    return isHindi ? 'नमस्ते! मैं JARVIS हूँ। मैं आपकी मदद के लिए तैयार हूँ।' : 'Hello! I am JARVIS. I am ready to assist.';
+  if (/your name|तुम्हारा नाम|आपका नाम/.test(text))
+    return isHindi ? 'मेरा नाम JARVIS है।' : 'My name is JARVIS.';
+  if (/\\btime\\b|समय|कितने बजे/.test(text))
+    return (isHindi ? 'अभी समय है ' : 'The time is ') + new Date().toLocaleTimeString(isHindi ? 'hi-IN' : 'en-IN', {hour:'numeric', minute:'2-digit'});
+  if (/\\bdate\\b|तारीख|आज कौन सा दिन/.test(text))
+    return (isHindi ? 'आज की तारीख है ' : 'Today is ') + new Date().toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  if (/help|मदद|सहायता/.test(text))
+    return isHindi ? 'आप मुझसे समय, तारीख या अपना नाम पूछ सकते हैं।' : 'You can ask me the time, date, or my name.';
+  return isHindi
+    ? 'मैंने आपकी बात सुनी: ' + raw + '। अभी ऑनलाइन AI सेवा कनेक्ट नहीं है।'
+    : 'I heard you say: ' + raw + '. An online AI service is not connected yet.';
+}
+
+function answer(raw) {
+  speak(getAnswer(raw));
+}
+
+document.getElementById('chat').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = document.getElementById('message');
+  const value = input.value.trim();
+  if (!value) return;
+  addUser(value);
+  input.value = '';
+  answer(value);
+});
+
+document.getElementById('hello').addEventListener('click', () => {
+  speak(language === 'hi-IN' ? 'नमस्ते! मैं JARVIS हूँ।' : 'Hello. I am JARVIS, your personal assistant.');
+});
+document.getElementById('time').addEventListener('click', () => answer('time'));
+document.getElementById('date').addEventListener('click', () => answer('date'));
+document.getElementById('settings').addEventListener('click', () => {
+  speak(language === 'hi-IN'
+    ? 'टैबलेट की सेटिंग खोलने के लिए इस पेज से बाहर जाकर Settings खोलें।'
+    : 'To open tablet settings, leave this page and open the Settings app.');
+});
+
+languageButton.addEventListener('click', () => {
+  language = language === 'en-IN' ? 'hi-IN' : 'en-IN';
+  languageButton.textContent = language === 'hi-IN' ? '🌐 LANGUAGE: HINDI' : '🌐 LANGUAGE: ENGLISH';
+  statusEl.textContent = language === 'hi-IN' ? '● भाषा: हिंदी' : '● LANGUAGE: ENGLISH';
+});
+
+const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function showVoiceError(errorCode) {
+  const messages = {
+    'network': 'NETWORK / SPEECH SERVICE ERROR',
+    'not-allowed': 'MICROPHONE PERMISSION DENIED',
+    'service-not-allowed': 'SPEECH SERVICE BLOCKED',
+    'no-speech': 'NO SPEECH DETECTED — TRY AGAIN',
+    'audio-capture': 'MICROPHONE NOT AVAILABLE',
+    'aborted': 'VOICE INPUT STOPPED',
+    'language-not-supported': 'LANGUAGE NOT SUPPORTED'
+  };
+  statusEl.textContent = '● ' + (messages[errorCode] || ('VOICE ERROR: ' + errorCode));
+}
+
+function startListening() {
+  if (!SpeechRecognitionAPI) {
+    statusEl.textContent = '● VOICE INPUT NOT SUPPORTED — USE TEXT BOX';
+    addLine('JARVIS', 'This browser does not provide Speech Recognition. Please use the text box.');
+    return;
+  }
+  if (listening) {
+    try { recognition.stop(); } catch (error) { console.warn(error); }
+    return;
+  }
+
+  try {
+    recognition = new SpeechRecognitionAPI();
+    recognition.lang = language;
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      listening = true;
+      micButton.textContent = '⏹ STOP LISTENING';
+      statusEl.textContent = language === 'hi-IN' ? '● सुन रहा हूँ…' : '● LISTENING…';
+    };
+
+    recognition.onresult = event => {
+      const transcript = event.results && event.results[0] && event.results[0][0]
+        ? event.results[0][0].transcript.trim() : '';
+      if (transcript) {
+        addUser(transcript);
+        answer(transcript);
+      } else {
+        statusEl.textContent = '● NO SPEECH DETECTED — TRY AGAIN';
+      }
+    };
+
+    recognition.onerror = event => {
+      showVoiceError(event.error || 'unknown');
+      console.error('Speech recognition error:', event.error, event.message || '');
+    };
+
+    recognition.onend = () => {
+      listening = false;
+      micButton.textContent = '🎙 TAP TO TALK';
+      if (!statusEl.textContent.includes('ERROR') &&
+          !statusEl.textContent.includes('DENIED') &&
+          !statusEl.textContent.includes('DETECTED') &&
+          !statusEl.textContent.includes('BLOCKED') &&
+          !statusEl.textContent.includes('NOT AVAILABLE')) {
+        statusEl.textContent = '● READY TO ASSIST';
+      }
+      recognition = null;
+    };
+
+    recognition.start();
+  } catch (error) {
+    listening = false;
+    recognition = null;
+    micButton.textContent = '🎙 TAP TO TALK';
+    statusEl.textContent = '● COULD NOT START — TAP TO RETRY';
+    console.error('Could not start recognition:', error);
+  }
+}
+
+micButton.addEventListener('click', startListening);
+</script>
+</body>
+</html>
